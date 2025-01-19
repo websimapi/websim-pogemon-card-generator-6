@@ -1718,11 +1718,11 @@ body {
 }
 
 .close-collection {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   background: none;
   border: none;
-  font-size: 32px; 
+  font-size: 28px; 
   line-height: 1;
   color: #666;
   cursor: pointer;
@@ -1732,7 +1732,7 @@ body {
   align-items: center;
   border-radius: 50%;
   padding: 0;
-  margin-left: 12px;
+  margin-left: 8px;
 }
 
 .close-collection:hover {
@@ -1770,9 +1770,9 @@ body {
 @media (max-width: 480px) {
   .close-collection,
   .close-modal {
-    width: 36px;
-    height: 36px;
-    font-size: 28px; 
+    width: 32px;
+    height: 32px;
+    font-size: 24px; 
   }
 }
 

@@ -578,7 +578,7 @@ function createPalaceMiniCard(pokemon) {
 function getTypeIcon(type) {
   const icons = {
     'Earth': `<svg viewBox="0 0 512 512">
-      <path fill="currentColor" d="M256 96l-96 96v128l96 96 96-96V192l-96-96zm0 288l-64-64V192l64-64 64 64v128l-64 64zm32-160c0 17.7-14.3 32-32 32s-32-14.3-32-32 14.3-32 32-32 32 14.3 32 32z"/>
+      <path fill="currentColor" d="M256 32c-123.7 0-224 100.3-224 224s100.3 224 224 224 224-100.3 224-224S379.7 32 256 32zm120 80c16.8 0 32.6 3.8 46.8 10.6-16.5 14.9-36.5 28.4-59.2 39.9-2.3-7.2-4.9-14.3-7.8-21.3 7.5-9.5 14.3-19.3 20.2-29.2zM256 432c-97 0-176-79-176-176 0-40.3 13.6-77.3 36.4-107-5.6 12.6-10.4 25.7-14.4 39.3-2.8 9.5-5.2 19.2-7.2 29-6.8 33.7-8.1 68.5-3.9 102.9 4.5 37 14.7 72.7 30.2 106 19.4 41.5 45.8 79.5 78.1 112.3 7.5 7.6 15.3 14.9 23.4 21.9 10.8 9.3 22.1 18 33.9 26-40.8-32.3-71-79.4-81.6-133.6-5.8-29.4-5.3-59.3 1.2-88.4 2.1-9.5 4.9-18.9 8.3-28 12.4-33.1 32.8-63.3 59.7-88.7 5 19.8 12.6 39 22.7 57.1-35.9 28.1-58.8 71.5-58.8 120.1 0 84.8 69.2 154 154 154s154-69.2 154-154c0-84.8-69.2-154-154-154-30.3 0-58.5 8.7-82.2 23.8-3.8-7.7-7.2-15.5-10.3-23.5 27.9-17.7 60.9-27.9 96.1-27.9 97 0 176 79 176 176s-79 176-176 176z"/>
     </svg>`,
     
     'Air': `<svg viewBox="0 0 512 512">
@@ -1329,7 +1329,7 @@ function createCollectionViewer() {
             <path d="M19 4h-3.5l-1-1h-5l-1 1H5v2h14M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12z"/>
           </svg>
         </button>
-        <button class="close-collection" title="Close">×</button>
+        <button class="close-collection">×</button>
       </div>
     </div>
     <div class="collection-tabs">
@@ -1339,128 +1339,14 @@ function createCollectionViewer() {
     </div>
     <div class="collection-grid"></div>
   `;
-
-  document.body.appendChild(viewer);
-
-  // Add palace toggle functionality
-  const palaceToggleBtn = viewer.querySelector('.palace-toggle-btn');
-  const viewerTitle = viewer.querySelector('.collection-header-title h2');
-  let isPalaceView = false;
-
-  palaceToggleBtn.addEventListener('click', async () => {
-    isPalaceView = !isPalaceView;
-    
-    if (isPalaceView) {
-      palaceToggleBtn.innerHTML = `
-        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" title="Switch to PoGeFlex">
-          <path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 10l-2.5-1.5L15 12V4h5v8z"/>
-        </svg>
-      `;
-      palaceToggleBtn.title = "Switch to PoGeFlex";
-      viewerTitle.textContent = "PoGePalace Collection";
-      await showPalaceCollection();
-    } else {
-      palaceToggleBtn.innerHTML = `
-        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" title="Switch to PoGePalace">
-          <path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3zm3 13v3h-2v-3h2z"/>
-        </svg>
-      `;
-      palaceToggleBtn.title = "Switch to PoGePalace";
-      viewerTitle.textContent = "Your PoGeFlex Collection";
-      await showCollection();
-    }
-  });
-
-  return viewer;
-}
-
-// Add showPalaceCollection function
-async function showPalaceCollection() {
-  const viewer = document.querySelector('.collection-viewer');
-  const grid = viewer.querySelector('.collection-grid');
-  const tabsContainer = viewer.querySelector('.collection-tabs');
   
-  try {
-    // Get all PoGePalace records
-    const pogemons = await pogepalace.collection('pogemon').getList();
-    
-    // Get unique types
-    const allTypes = new Set();
-    pogemons.forEach(pokemon => {
-      pokemon.pogetype.split('/').forEach(type => {
-        allTypes.add(type.trim());
-      });
-    });
-    
-    // Update tabs
-    tabsContainer.innerHTML = `
-      <button class="type-tab" data-type="all">
-        <span>ALL</span>
-      </button>
-      ${Array.from(allTypes).sort().map(type => `
-        <button class="type-tab" data-type="${type}">
-          <div class="type-icon ${type.toLowerCase()}">${getTypeIcon(type)}</div>
-          <span>${type}</span>
-        </button>
-      `).join('')}
-    `;
-
-    // Clear grid and show Pogemons
-    grid.innerHTML = '';
-    if (pogemons.length === 0) {
-      grid.innerHTML = `
-        <div class="no-cards-message">
-          No Pogemons found in the PoGePalace
-        </div>
-      `;
-      return;
-    }
-    
-    pogemons.forEach(pokemon => {
-      const miniCard = createPalaceMiniCard(pokemon);
-      grid.appendChild(miniCard);
-    });
-    
-    // Add tab click handlers
-    const tabs = tabsContainer.querySelectorAll('.type-tab');
-    tabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        const type = tab.dataset.type;
-        
-        // Update active state
-        tabs.forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        
-        // Filter cards
-        const filteredPogemons = type === 'all' 
-          ? pogemons 
-          : pogemons.filter(pokemon => pokemon.pogetype.includes(type));
-        
-        grid.innerHTML = '';
-        if (filteredPogemons.length === 0) {
-          grid.innerHTML = `
-            <div class="no-cards-message">
-              No Pogemons found matching the selected type
-            </div>
-          `;
-          return;
-        }
-        
-        filteredPogemons.forEach(pokemon => {
-          const miniCard = createPalaceMiniCard(pokemon);
-          grid.appendChild(miniCard);
-        });
-      });
-    });
-    
-  } catch (error) {
-    console.error('Error loading PoGePalace collection:', error);
-    grid.innerHTML = `
-      <div class="no-cards-message error">
-        Failed to load PoGePalace collection
-      </div>
-    `;
-  }
+  // ... existing viewer setup code ...
+  
+  // Add toggle button handler
+  const toggleBtn = viewer.querySelector('.palace-toggle-btn');
+  toggleBtn.addEventListener('click', togglePalaceView);
+  
+  return viewer;
 }
 
 // Add this new function to load a PoGePalace card to main view
