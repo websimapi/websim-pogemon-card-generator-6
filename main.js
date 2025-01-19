@@ -410,6 +410,171 @@ async function loadCardToMain(cardData) {
   }, 100);
 }
 
+let isPalaceView = false;
+
+async function togglePalaceView() {
+  const viewer = document.querySelector('.collection-viewer');
+  isPalaceView = !isPalaceView;
+  
+  // Update button icon
+  const toggleBtn = document.querySelector('.palace-toggle-btn');
+  if (toggleBtn) {
+    toggleBtn.innerHTML = isPalaceView ? `
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" title="Switch to PoGeFlex">
+        <path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 10l-2.5-1.5L15 12V4h5v8z"/>
+      </svg>
+    ` : `
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" title="Switch to PoGePalace">
+        <path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3zm3 13v3h-2v-3h2z"/>
+      </svg>
+    `;
+    toggleBtn.title = isPalaceView ? 'Switch to PoGeFlex' : 'Switch to PoGePalace';
+  }
+
+  if (viewer && !viewer.classList.contains('hidden')) {
+    // Refresh the view based on current mode
+    if (isPalaceView) {
+      await showPalaceCollection();
+    } else {
+      await showCollection();
+    }
+  }
+}
+
+async function showPalaceCollection() {
+  const viewer = document.querySelector('.collection-viewer') || createCollectionViewer();
+  const grid = viewer.querySelector('.collection-grid');
+  const tabsContainer = viewer.querySelector('.collection-tabs');
+  
+  try {
+    // Update header title
+    viewer.querySelector('.collection-header-title h2').textContent = 'PoGePalace Collection';
+    
+    // Hide import/export buttons in Palace view
+    viewer.querySelector('.import-btn').style.display = 'none';
+    viewer.querySelector('.export-btn').style.display = 'none';
+    
+    // Get all Pogemon records from PoGePalace
+    const pogemons = await pogepalace.collection('pogemon').getList();
+    
+    // Get unique types from all Pogemons
+    const allTypes = new Set();
+    pogemons.forEach(pokemon => {
+      pokemon.pogetype.split('/').forEach(type => {
+        allTypes.add(type.trim());
+      });
+    });
+    
+    // Create type tabs
+    tabsContainer.innerHTML = `
+      <button class="type-tab" data-type="all">
+        <span>ALL</span>
+      </button>
+      ${Array.from(allTypes).sort().map(type => `
+        <button class="type-tab" data-type="${type}">
+          <div class="type-icon ${type.toLowerCase()}">${getTypeIcon(type)}</div>
+          <span>${type}</span>
+        </button>
+      `).join('')}
+    `;
+    
+    // Clear grid and show Pogemons
+    grid.innerHTML = '';
+    if (pogemons.length === 0) {
+      grid.innerHTML = `
+        <div class="no-cards-message">
+          No Pogemons found in the PoGePalace
+        </div>
+      `;
+      return;
+    }
+    
+    pogemons.forEach(pokemon => {
+      const miniCard = createPalaceMiniCard(pokemon);
+      grid.appendChild(miniCard);
+    });
+    
+    // Add tab click handlers
+    const tabs = tabsContainer.querySelectorAll('.type-tab');
+    tabs.forEach(tab => {
+      tab.addEventListener('click', (e) => {
+        const type = tab.dataset.type;
+        
+        // Update active state
+        tabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        
+        // Filter cards
+        const filteredPogemons = type === 'all' 
+          ? pogemons
+          : pogemons.filter(pokemon => pokemon.pogetype.includes(type));
+          
+        grid.innerHTML = '';
+        if (filteredPogemons.length === 0) {
+          grid.innerHTML = `
+            <div class="no-cards-message">
+              No Pogemons found matching the selected type
+            </div>
+          `;
+          return;
+        }
+        
+        filteredPogemons.forEach(pokemon => {
+          const miniCard = createPalaceMiniCard(pokemon);
+          grid.appendChild(miniCard);
+        });
+      });
+    });
+    
+    viewer.classList.remove('hidden');
+  } catch (error) {
+    console.error('Error loading PoGePalace collection:', error);
+    showToast('Failed to load PoGePalace collection', true);
+  }
+}
+
+function createPalaceMiniCard(pokemon) {
+  const miniCard = document.createElement('div');
+  miniCard.className = 'mini-card';
+  
+  const types = pokemon.pogetype.split('/');
+  const primaryType = types[0].toLowerCase().trim();
+  const secondaryType = types[1] ? types[1].toLowerCase().trim() : primaryType;
+  const primaryColor = getTypeColor(primaryType);
+  const secondaryColor = getTypeColor(secondaryType);
+  
+  miniCard.innerHTML = `
+    <div class="mini-card-inner" style="background: linear-gradient(135deg, ${primaryColor}26, ${secondaryColor}26 70%)">
+      <h3 class="mini-card-name">${pokemon.name}</h3>
+      <div class="mini-card-stats">
+        <div class="mini-card-type">
+          ${types.map(type => `
+            <div class="type-icon ${type.toLowerCase().trim()}" title="${type.trim()}">
+              ${getTypeIcon(type.trim())}
+            </div>
+          `).join('')}
+        </div>
+        <span class="mini-card-stats-text">${pokemon.height} | ${pokemon.weight}</span>
+      </div>
+      <div class="mini-card-image" style="background-image: url('${pokemon.backupImageUrl || pokemon.imageUrl}')"></div>
+      <div class="mini-card-description">${pokemon.description}</div>
+      <div class="mini-card-trainer">
+        <span>Caught by: ${pokemon.origin_trainer || 'Unknown'}</span>
+      </div>
+    </div>
+  `;
+  
+  miniCard.addEventListener('click', () => {
+    loadPalaceCardToMain(pokemon);
+    const viewer = document.querySelector('.collection-viewer');
+    if (viewer) {
+      viewer.classList.add('hidden');
+    }
+  });
+  
+  return miniCard;
+}
+
 function getTypeIcon(type) {
   const icons = {
     'Earth': `<svg viewBox="0 0 512 512">
@@ -430,7 +595,7 @@ function getTypeIcon(type) {
     
     'Fire': `<svg viewBox="0 0 512 512"><path fill="currentColor" d="M328.7 256c-18.7-18.7-49.1-18.7-67.9 0L256 388.7 149.1 281.9c-18.7-18.7-49.1-18.7-67.9 0-18.7 18.7-18.7 49.1 0 67.9l140.5 140.5c9.4 9.4 24.6 9.4 33.9 0l140.5-140.5c18.8 18.8 18.8 49.2 0 67.9-18.8 18.8-49.2 18.8-67.9 0l-140.5-140.5c-9.4-9.4-9.4-24.6 0-33.9L298.1 294.8c18.7 18.7 49.1 18.7 67.9 0 18.7-18.7 18.7-49.1 0-67.9L256 191.3 91.4 129.4c-9.4-9.4-9.4-24.6 0-33.9l140.5-140.5c9.4-9.4 24.6-9.4 33.9 0z"/></svg>`,
     
-    'Water': `<svg viewBox="0 0 512 512"><path fill="currentColor" d="M256 96c-41.7 0-96 94.1-96 192 0 53 43 96 96 96s96-43 96-96c0-97.9-54.3-192-96-192zm0 256c-35.3 0-64-28.7-64-64s28.7-64 64-64 64 28.7 64 64-28.7 64-64 64z"/></svg>`,
+    'Water': `<svg viewBox="0 0 512 512"><path fill="currentColor" d="M256 96c-41.7 0-96 94.1-96 192 0 53 43 96 96 96s96-43 96-96c0-97.9-54.3-192-96-192zm0 288l-64-64V192l64-64 64 64v128l-64 64zm32-160c0 17.7-14.3 32-32 32s-32-14.3-32-32 14.3-32 32-32 32 14.3 32 32z"/></svg>`,
     
     'Grass': `<svg viewBox="0 0 512 512"><path fill="currentColor" d="M256 96l-96 96v128l96 96 96-96V192l-96-96zm0 288l-64-64V192l64-64 64 64v128l-64 64zm32-160c0 17.7-14.3 32-32 32s-32-14.3-32-32 14.3-32 32-32 32 14.3 32 32z"/></svg>`,
     
@@ -460,7 +625,7 @@ function getTypeIcon(type) {
     
     'Steel': `<svg viewBox="0 0 512 512"><path fill="currentColor" d="M256 64c-88.4 0-160 71.6-160 160s71.6 160 160 160 160-71.6 160-160S344.4 64 256 64zm80 160c0 44.2-35.8 80-80 80s-80-35.8-80-80 35.8-80 80-80 80 35.8 80 80zm-160 0c0 44.2-35.8 80-80 80s-80-35.8-80-80 35.8-80 80-80 80 35.8 80 80z"/></svg>`,
     
-    'Fairy': `<svg viewBox="0 0 512 512"><path fill="currentColor" d="M256 64l64 64-64 64-64-64 64-64zm0 384l64-64-64-64-64 64 64 64zm0-192l64 64-64 64-64-64 64-64zm-128-64l64 64-64 64-64-64 64-64zm256 0l64 64-64 64-64-64 64-64z"/></svg>`,
+    'Fairy': `<svg viewBox="0 0 512 512"><path fill="currentColor" d="M256 96l64 64-64 64-64-64 64-64zm0 384l64-64-64-64-64 64 64 64zm0-192l64 64-64 64-64-64 64-64zm-128-64l64 64-64 64-64-64 64-64zm256 0l64 64-64 64-64-64 64-64z"/></svg>`,
     'Plant': `<svg viewBox="0 0 512 512">
       <defs>
         <linearGradient id="leafGradient" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -1151,6 +1316,11 @@ function createCollectionViewer() {
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
           </svg>
         </button>
+        <button class="palace-toggle-btn" title="Switch to PoGePalace">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3zm3 13v3h-2v-3h2z"/>
+          </svg>
+        </button>
         <input type="file" class="hidden-file-input" accept=".json">
       </div>
       <div class="collection-header-buttons">
@@ -1169,171 +1339,133 @@ function createCollectionViewer() {
     </div>
     <div class="collection-grid"></div>
   `;
-  document.body.appendChild(viewer);
-
-  // Add event listeners for the buttons
-  const closeBtn = viewer.querySelector('.close-collection');
-  const deleteToggle = viewer.querySelector('.delete-mode-toggle');
-  const exportBtn = viewer.querySelector('.export-btn');
-  const importBtn = viewer.querySelector('.import-btn');
-  const fileInput = viewer.querySelector('.hidden-file-input');
-  let deleteMode = false;
-
-  closeBtn.addEventListener('click', () => {
-    viewer.classList.add('hidden');
-    deleteMode = false;
-    deleteToggle.classList.remove('active');
-    const cards = viewer.querySelectorAll('.mini-card');
-    cards.forEach(card => card.classList.remove('delete-mode'));
-  });
-
-  deleteToggle.addEventListener('click', () => {
-    deleteMode = !deleteMode;
-    deleteToggle.classList.toggle('active');
-    const cards = viewer.querySelectorAll('.mini-card');
-    cards.forEach(card => {
-      card.classList.toggle('delete-mode');
-      
-      // Remove existing click handlers
-      const newCard = card.cloneNode(true);
-      card.parentNode.replaceChild(newCard, card);
-      
-      // Add appropriate click handler based on mode
-      if (deleteMode) {
-        newCard.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          const cardData = newCard.cardData;
-          if (await showConfirmDialog(cardData)) {
-            try {
-              await deleteCard(cardData.id);
-              newCard.remove();
-              showToast(`${cardData.name} was released successfully!`);
-            } catch (error) {
-              console.error('Error deleting card:', error);
-              showToast('Failed to release Pogemon', true);
-            }
-          }
-        });
-      } else {
-        newCard.addEventListener('click', async (e) => {
-          const palaceButton = e.target.closest('.palace-button');
-          
-          if (palaceButton) {
-            e.stopPropagation(); // Prevent card load
-            try {
-              await showPalaceDialog(newCard.cardData);
-            } catch (error) {
-              console.error('Failed to send to PoGePalace:', error);
-            }
-            return;
-          }
-
-          loadCardToMain(newCard.cardData);
-          viewer.classList.add('hidden');
-        });
-      }
-      
-      // Preserve the cardData
-      newCard.cardData = card.cardData;
-    });
-  });
-
-  exportBtn.addEventListener('click', async () => {
-    try {
-      const cards = await getAllCards();
-      const exportData = {
-        pogeflex: {
-          version: 1,
-          cards: cards,
-          exported_at: new Date().toISOString()
-        }
-      };
-
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `pogeflex-export-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      showToast('PoGeFlex collection exported successfully!');
-    } catch (error) {
-      console.error('Error exporting collection:', error);
-      showToast('Failed to export collection', true);
-    }
-  });
-
-  importBtn.addEventListener('click', () => {
-    fileInput.click();
-  });
-
-  fileInput.addEventListener('change', async (event) => {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    try {
-      const text = await file.text();
-      const data = JSON.parse(text);
-
-      // Validate the imported data structure
-      if (!data.pogeflex || !Array.isArray(data.pogeflex.cards)) {
-        throw new Error('Invalid file format');
-      }
-
-      // Show import options dialog
-      const importChoice = await showImportDialog(data.pogeflex.cards.length);
-      if (importChoice === null) {
-        fileInput.value = '';
-        return; // User cancelled
-      }
-
-      // Get existing cards to check for duplicates
-      const existingCards = await getAllCards();
-      let cardsToImport;
-      
-      if (importChoice === 'skip') {
-        // Filter out exact duplicates
-        cardsToImport = data.pogeflex.cards.filter(importCard => 
-          !existingCards.some(existingCard => 
-            existingCard.name === importCard.name &&
-            existingCard.description === importCard.description &&
-            existingCard.imageUrl === importCard.imageUrl
-          )
-        );
-      } else {
-        // Import all cards
-        cardsToImport = data.pogeflex.cards;
-      }
-
-      // Import the cards
-      const importPromises = cardsToImport.map(card => saveCard(card));
-      await Promise.all(importPromises);
-      
-      // Refresh the collection display
-      const grid = viewer.querySelector('.collection-grid');
-      grid.innerHTML = '';
-      await showCollection();
-
-      // Show success message
-      const skippedCount = data.pogeflex.cards.length - cardsToImport.length;
-      if (importChoice === 'skip' && skippedCount > 0) {
-        showToast(`Imported ${cardsToImport.length} cards. Skipped ${skippedCount} duplicate(s).`);
-      } else {
-        showToast(`Successfully imported ${cardsToImport.length} cards!`);
-      }
-    } catch (error) {
-      console.error('Error importing collection:', error);
-      showToast('Failed to import collection: ' + error.message, true);
-    }
-
-    // Reset the file input
-    fileInput.value = '';
-  });
-
+  
+  // ... existing viewer setup code ...
+  
+  // Add toggle button handler
+  const toggleBtn = viewer.querySelector('.palace-toggle-btn');
+  toggleBtn.addEventListener('click', togglePalaceView);
+  
   return viewer;
+}
+
+// Add this new function to load a PoGePalace card to main view
+function loadPalaceCardToMain(pokemonData) {
+  const cardContainer = document.getElementById('cardContainer');
+  
+  // Remove existing card and submenu
+  const existingCard = document.querySelector('.card');
+  const existingSubmenu = document.querySelector('.submenu');
+  if (existingCard) existingCard.remove();
+  if (existingSubmenu) existingSubmenu.remove();
+
+  // Create new card
+  const card = document.createElement('div');
+  card.className = 'card show';
+  
+  const cardInner = document.createElement('div');
+  cardInner.className = 'card-inner flipped';
+  
+  // Get type colors for gradient
+  const types = pokemonData.pogetype.split('/');
+  const primaryType = types[0].toLowerCase().trim();
+  const secondaryType = types[1] ? types[1].toLowerCase().trim() : primaryType;
+  const primaryColor = getTypeColor(primaryType);
+  const secondaryColor = getTypeColor(secondaryType);
+  
+  cardInner.innerHTML = `
+    <div class="card-front" style="background: linear-gradient(135deg, ${primaryColor}26, ${secondaryColor}26 70%)">
+      <h2 class="pokemon-name">${pokemonData.name}</h2>
+      <div class="card-image-container">
+        <img class="pokemon-image" src="${pokemonData.backupImageUrl || pokemonData.imageUrl}" alt="${pokemonData.description}">
+      </div>
+      <div class="stats-container">
+        <div class="type-wrapper">
+          ${types.map(type => `
+            <div class="type-icon ${type.toLowerCase().trim()}" title="${type.trim()}">
+              ${getTypeIcon(type.trim())}
+            </div>
+          `).join('')}
+        </div>
+        <p class="pokemon-stats">${pokemonData.height} | ${pokemonData.weight}</p>
+      </div>
+      <div class="card-description">
+        <p class="pokemon-description">${pokemonData.description}</p>
+      </div>
+    </div>
+    <div class="card-back">
+      <div class="card-back-design">
+        <svg class="card-back-logo" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="2"/>
+          <circle cx="50" cy="50" r="20" fill="currentColor"/>
+          <line x1="50" y1="5" x2="50" y2="95" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <div class="card-back-pattern"></div>
+      </div>
+    </div>
+  `;
+  
+  card.appendChild(cardInner);
+  cardContainer.appendChild(card);
+
+  // Create submenu
+  const submenu = document.createElement('div');
+  submenu.className = 'submenu hidden';
+  
+  submenu.innerHTML = `
+    <div class="submenu-grid">
+      <div class="stat-box">
+        <div class="stat-label">Name</div>
+        <div class="stat-value">${pokemonData.name}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Type</div>
+        <div class="stat-value">${pokemonData.pogetype}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Height</div>
+        <div class="stat-value">${pokemonData.height}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Weight</div>
+        <div class="stat-value">${pokemonData.weight}</div>
+      </div>
+    </div>
+    <div class="description-box">
+      <div class="description-title">Description</div>
+      <div class="full-description">${pokemonData.description}</div>
+    </div>
+  `;
+  
+  cardContainer.appendChild(submenu);
+  
+  // Add hover effect
+  card.addEventListener('mousemove', handleHover);
+  card.addEventListener('mouseleave', resetHover);
+  
+  // Add click handler with submenu toggle and auto-flip after mounting
+  card.addEventListener('click', (e) => {
+    const cardInner = e.currentTarget.querySelector('.card-inner');
+    cardInner.classList.toggle('flipped');
+    
+    // Show/hide submenu based on card flip state
+    if (!cardInner.classList.contains('flipped')) {
+      setTimeout(() => {
+        submenu.classList.remove('hidden');
+      }, 400); // Half the flip animation duration
+    } else {
+      submenu.classList.add('hidden');
+    }
+  });
+
+  // Auto flip the card after a short delay
+  setTimeout(() => {
+    const cardInner = card.querySelector('.card-inner');
+    cardInner.classList.remove('flipped');
+    setTimeout(() => {
+      submenu.classList.remove('hidden');
+    }, 400);
+  }, 100);
 }
 
 const getAllCards = async () => {

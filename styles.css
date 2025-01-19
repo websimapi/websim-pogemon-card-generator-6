@@ -1775,3 +1775,59 @@ body {
     font-size: 24px; 
   }
 }
+
+.palace-toggle-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.palace-toggle-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: #666;
+  transition: all 0.2s ease;
+}
+
+.palace-toggle-btn:hover {
+  background: rgba(74, 108, 247, 0.1);
+}
+
+.palace-toggle-btn:hover svg {
+  fill: #4a6cf7;
+}
+
+.mini-card-trainer {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  font-size: 0.6em;
+  color: #666;
+  background: rgba(255, 255, 255, 0.8);
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+
+@media (max-width: 480px) {
+  .palace-toggle-btn {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .palace-toggle-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+  
+  .mini-card-trainer {
+    font-size: 0.55em;
+    padding: 1px 3px;
+  }
+}
