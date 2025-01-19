@@ -793,84 +793,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     showToast('Failed to initialize database. Some features may not work properly.', true);
   }
 
-  // ... rest of the initialization code ...
-});
-
-// Update the showPalaceDialog function to show better error feedback
-async function showPalaceDialog(cardData) {
-  const dialog = document.createElement('div');
-  dialog.className = 'confirm-dialog palace-dialog';
-  dialog.innerHTML = `
-    <h3>Send to PoGePalace</h3>
-    <p>Would you like to add ${cardData.name} to the PoGePalace?</p>
-    <div class="confirm-dialog-buttons">
-      <button class="cancel">Cancel</button>
-      <button class="confirm">
-        Send to Palace
-        <span class="loading-spinner hidden"></span>
-      </button>
-    </div>
-    <div class="error-message hidden"></div>
-  `;
-
-  document.body.appendChild(dialog);
-
-  try {
-    const result = await new Promise((resolve) => {
-      const cancelBtn = dialog.querySelector('.cancel');
-      const confirmBtn = dialog.querySelector('.confirm');
-      const spinner = dialog.querySelector('.loading-spinner');
-      const errorMessage = dialog.querySelector('.error-message');
-
-      cancelBtn.addEventListener('click', () => {
-        dialog.remove();
-        resolve(false);
-      });
-
-      confirmBtn.addEventListener('click', async () => {
-        try {
-          // Show loading state
-          confirmBtn.disabled = true;
-          spinner.classList.remove('hidden');
-          errorMessage.classList.add('hidden');
-
-          const result = await sendToPoGePalace(cardData);
-          dialog.remove();
-          showToast(`${cardData.name} was successfully added to PoGePalace!`);
-          resolve(true);
-        } catch (error) {
-          console.error('Failed to send to PoGePalace:', error);
-          // Show error in dialog
-          errorMessage.textContent = 'Failed to send to PoGePalace. Please try again.';
-          errorMessage.classList.remove('hidden');
-          // Re-enable button and hide spinner
-          confirmBtn.disabled = false;
-          spinner.classList.add('hidden');
-        }
-      });
+  const initialCard = document.querySelector('.card');
+  if (initialCard) {
+    initialCard.addEventListener('click', (e) => {
+      const cardInner = e.currentTarget.querySelector('.card-inner');
+      cardInner.classList.toggle('flipped');
     });
+  }
+  
+  setupPrintButton();
 
-    return result;
-  } catch (error) {
-    dialog.remove();
-    throw error;
+  // Add collection button click handler
+  const collectionBtn = document.getElementById('collectionBtn');
+  if (collectionBtn) {
+    collectionBtn.addEventListener('click', showCollection);
   }
-}
-
-// Add error message styles to CSS
-const style = document.createElement('style');
-style.textContent = `
-  .error-message {
-    color: #ff5252;
-    font-size: 0.9em;
-    margin-top: 12px;
-    text-align: center;
-  }
-  .error-message.hidden {
-    display: none;
-  }
-`;
-document.head.appendChild(style);
+});
 
 async function showCollection() {
   const viewer = document.querySelector('.collection-viewer') || createCollectionViewer();
