@@ -1,12 +1,15 @@
-// Palace connection
+// Palace connection 
 export const pogepalace = new WebsimSocket();
 
-// Palace features setup
-export function setupPalaceFeatures(viewer) {
+// Setup palace features
+export function setupPalaceFeatures() {
+  const viewer = document.querySelector('.collection-viewer');
+  if (!viewer) return;
+  
   const toggleBtn = viewer.querySelector('.palace-toggle-btn');
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', togglePalaceView);
-  }
+  if (!toggleBtn) return;
+  
+  toggleBtn.addEventListener('click', togglePalaceView);
 }
 
 // Toggle between PoGeFlex and PoGePalace views
@@ -79,7 +82,9 @@ export async function showPalaceCollection() {
       </button>
       ${Array.from(allTypes).sort().map(type => `
         <button class="type-tab" data-type="${type}">
-          <div class="type-icon ${type.toLowerCase()}">${getTypeIcon(type)}</div>
+          <div class="type-icon ${type.toLowerCase()}" title="${type.trim()}">
+            ${getTypeIcon(type.trim())}
+          </div>
           <span>${type}</span>
         </button>
       `).join('')}

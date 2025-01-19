@@ -1,5 +1,4 @@
 import { saveCard } from './db.js';
-import { showToast } from './ui.js';
 import { getTypeIcon, getTypeColor } from './typeUtils.js';
 
 // AI API calls
