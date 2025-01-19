@@ -86,14 +86,15 @@ export function getTypeColor(type) {
     'flying': '#8899FF',
     'psychic': '#FF5599',
     'bug': '#AABB22',
-    'rock': '#BBAA66',
+    'rock': '#BBAA66', 
     'ghost': '#6666BB',
     'dragon': '#7766EE',
     'dark': '#775544',
     'steel': '#AAAABB',
     'fairy': '#EE99EE',
+    'earth': '#BC9260',
     'plant': '#4CAF50',
   };
   
-  return colors[type] || '#999999';
+  return colors[type.toLowerCase()] || '#999999';
 }
