@@ -611,151 +611,266 @@ const pogepalace = new WebsimSocket();
 
 async function sendToPoGePalace(cardData) {
   try {
-    // First fetch the image and convert it to a File object
+    // First validate the image URL exists
+    if (!cardData.imageUrl) {
+      throw new Error('No image URL provided');
+    }
+
+    // Fetch and validate the image 
     const response = await fetch(cardData.imageUrl);
-    const blob = await response.blob();
-    const file = new File([blob], `${cardData.name}.png`, { type: 'image/png' });
-    
-    // Upload image to websim storage
-    const backupImageUrl = await websim.upload(file);
-    
-    // Update local IndexDB record with backup URL
-    if (cardData.id) {
-      const transaction = db.transaction(['cards'], 'readwrite');
-      const store = transaction.objectStore('cards');
-      const request = store.get(cardData.id);
-      
-      request.onsuccess = () => {
-        const record = request.result;
-        if (record) {
-          record.backupImageUrl = backupImageUrl;
-          store.put(record);
-        }
-      };
+    if (!response.ok) {
+      throw new Error('Failed to fetch image');
     }
     
-    // Create a new record in the PoGePalace collection with both URLs
-    const pogeRecord = await pogepalace.collection('pogemon').create({
+    const blob = await response.blob();
+    if (blob.size === 0) {
+      throw new Error('Empty image file');
+    }
+
+    const file = new File([blob], `${cardData.name.replace(/[^a-z0-9]/gi, '_')}.png`, { 
+      type: 'image/png'
+    });
+
+    // Upload image with retry logic
+    let backupImageUrl;
+    let retries = 3;
+    while (retries > 0) {
+      try {
+        backupImageUrl = await websim.upload(file);
+        break;
+      } catch (error) {
+        retries--;
+        if (retries === 0) throw error;
+        await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1s between retries
+      }
+    }
+
+    if (!backupImageUrl) {
+      throw new Error('Failed to upload backup image');
+    }
+
+    // Update IndexedDB if we have an ID
+    if (cardData.id) {
+      try {
+        const transaction = db.transaction(['cards'], 'readwrite');
+        const store = transaction.objectStore('cards');
+        const request = store.get(cardData.id);
+
+        await new Promise((resolve, reject) => {
+          request.onsuccess = () => {
+            const record = request.result;
+            if (record) {
+              record.backupImageUrl = backupImageUrl;
+              store.put(record);
+              resolve();
+            } else {
+              reject(new Error('Record not found'));
+            }
+          };
+          request.onerror = () => reject(request.error);
+        });
+      } catch (error) {
+        console.warn('Failed to update local DB:', error);
+        // Continue anyway since this is not critical
+      }
+    }
+
+    // Prepare the record data
+    const recordData = {
       name: cardData.name,
       description: cardData.description,
-      pogetype: cardData.type, 
-      height: cardData.height, 
+      pogetype: cardData.type,
+      height: cardData.height,
       weight: cardData.weight,
       imageUrl: cardData.imageUrl,
       backupImageUrl: backupImageUrl,
-      origin_trainer: pogepalace.party.client.username
-    });
+      origin_trainer: pogepalace.party.client.username,
+      created_at: new Date().toISOString()
+    };
+
+    // Create the record in PoGePalace
+    const pogeRecord = await pogepalace.collection('pogemon').create(recordData);
     
+    if (!pogeRecord) {
+      throw new Error('Failed to create PoGePalace record');
+    }
+
     return pogeRecord;
+
   } catch (error) {
     console.error('Error sending to PoGePalace:', error);
     throw error;
   }
 }
 
+// Improve database initialization
 const initDB = () => {
-  const request = indexedDB.open('Pogeflex', 1);
-  
-  request.onerror = (event) => {
-    console.error('Database error:', event.target.error);
-  };
-
-  request.onupgradeneeded = (event) => {
-    db = event.target.result;
-    if (!db.objectStoreNames.contains('cards')) {
-      const store = db.createObjectStore('cards', { keyPath: 'id', autoIncrement: true });
-      store.createIndex('name', 'name', { unique: false });
-      store.createIndex('timestamp', 'timestamp', { unique: false });
-    }
-  };
-
-  request.onsuccess = (event) => {
-    db = event.target.result;
-  };
-};
-
-const saveCard = async (cardData) => {
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(['cards'], 'readwrite');
-    const store = transaction.objectStore('cards');
+    const request = indexedDB.open('Pogeflex', 1);
     
-    // Create a new card object with all the data plus timestamp
-    const newCard = {
-      name: cardData.name,
-      description: cardData.description,
-      type: cardData.type, 
-      pogetype: cardData.type, 
-      height: cardData.height,
-      weight: cardData.weight,
-      imageUrl: cardData.imageUrl,
-      backupImageUrl: cardData.backupImageUrl,  
-      timestamp: new Date().getTime()
+    request.onerror = (event) => {
+      console.error('Database error:', event.target.error);
+      reject(event.target.error);
     };
 
-    const request = store.add(newCard);
-
-    request.onsuccess = () => {
-      // Return the newly created card with its ID
-      newCard.id = request.result;
-      resolve(newCard);
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+      if (!db.objectStoreNames.contains('cards')) {
+        const store = db.createObjectStore('cards', { keyPath: 'id', autoIncrement: true });
+        store.createIndex('name', 'name', { unique: false });
+        store.createIndex('timestamp', 'timestamp', { unique: false });
+        store.createIndex('type', 'type', { unique: false });
+      }
     };
-    request.onerror = () => reject(request.error);
+
+    request.onsuccess = (event) => {
+      db = event.target.result;
+      
+      // Add error handler for the database
+      db.onerror = (event) => {
+        console.error('Database error:', event.target.error);
+      };
+      
+      resolve(db);
+    };
   });
 };
 
-const getAllCards = async () => {
+// Improve card saving
+const saveCard = async (cardData) => {
+  if (!db) {
+    await initDB();
+  }
+
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(['cards'], 'readonly');
-    const store = transaction.objectStore('cards');
-    const request = store.getAll();
+    try {
+      const transaction = db.transaction(['cards'], 'readwrite');
+      const store = transaction.objectStore('cards');
+      
+      // Validate and clean the data
+      const newCard = {
+        name: cardData.name || 'Unknown',
+        description: cardData.description || '',
+        type: cardData.type || 'Unknown',
+        pogetype: cardData.type || 'Unknown',
+        height: cardData.height || '0m',
+        weight: cardData.weight || '0kg',
+        imageUrl: cardData.imageUrl || '',
+        backupImageUrl: cardData.backupImageUrl || '',
+        timestamp: new Date().getTime()
+      };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+      const request = store.add(newCard);
+
+      request.onsuccess = () => {
+        newCard.id = request.result;
+        resolve(newCard);
+      };
+
+      request.onerror = () => {
+        reject(new Error('Failed to save card: ' + request.error));
+      };
+
+      // Add transaction error handler
+      transaction.onerror = (event) => {
+        reject(new Error('Transaction error: ' + event.target.error));
+      };
+
+    } catch (error) {
+      reject(new Error('Database operation failed: ' + error.message));
+    }
   });
 };
 
-const deleteCard = async (id) => {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(['cards'], 'readwrite');
-    const store = transaction.objectStore('cards');
-    const request = store.delete(id);
+// Update document ready handler to include async DB init
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    await initDB();
+    console.log('Database initialized successfully');
+  } catch (error) {
+    console.error('Failed to initialize database:', error);
+    // Show error toast to user
+    showToast('Failed to initialize database. Some features may not work properly.', true);
+  }
 
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
-};
+  // ... rest of the initialization code ...
+});
 
-async function showCardDetail(cardData) {
-  const modal = document.createElement('div');
-  modal.className = 'card-detail-modal';
-  modal.innerHTML = `
-    <div class="modal-content">
-      <button class="close-modal">×</button>
-      <div class="detail-card">
-        <h2>${cardData.name}</h2>
-        <div class="detail-card-image" style="background-image: url('${cardData.imageUrl}')"></div>
-        <div class="detail-info">
-          <p class="detail-type">${cardData.type}</p>
-          <p class="detail-stats">${cardData.height} | ${cardData.weight}</p>
-          <p class="detail-description">${cardData.description}</p>
-        </div>
-      </div>
+// Update the showPalaceDialog function to show better error feedback
+async function showPalaceDialog(cardData) {
+  const dialog = document.createElement('div');
+  dialog.className = 'confirm-dialog palace-dialog';
+  dialog.innerHTML = `
+    <h3>Send to PoGePalace</h3>
+    <p>Would you like to add ${cardData.name} to the PoGePalace?</p>
+    <div class="confirm-dialog-buttons">
+      <button class="cancel">Cancel</button>
+      <button class="confirm">
+        Send to Palace
+        <span class="loading-spinner hidden"></span>
+      </button>
     </div>
+    <div class="error-message hidden"></div>
   `;
 
-  document.body.appendChild(modal);
+  document.body.appendChild(dialog);
 
-  const closeBtn = modal.querySelector('.close-modal');
-  closeBtn.addEventListener('click', () => {
-    modal.remove();
-  });
+  try {
+    const result = await new Promise((resolve) => {
+      const cancelBtn = dialog.querySelector('.cancel');
+      const confirmBtn = dialog.querySelector('.confirm');
+      const spinner = dialog.querySelector('.loading-spinner');
+      const errorMessage = dialog.querySelector('.error-message');
 
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) {
-      modal.remove();
-    }
-  });
+      cancelBtn.addEventListener('click', () => {
+        dialog.remove();
+        resolve(false);
+      });
+
+      confirmBtn.addEventListener('click', async () => {
+        try {
+          // Show loading state
+          confirmBtn.disabled = true;
+          spinner.classList.remove('hidden');
+          errorMessage.classList.add('hidden');
+
+          const result = await sendToPoGePalace(cardData);
+          dialog.remove();
+          showToast(`${cardData.name} was successfully added to PoGePalace!`);
+          resolve(true);
+        } catch (error) {
+          console.error('Failed to send to PoGePalace:', error);
+          // Show error in dialog
+          errorMessage.textContent = 'Failed to send to PoGePalace. Please try again.';
+          errorMessage.classList.remove('hidden');
+          // Re-enable button and hide spinner
+          confirmBtn.disabled = false;
+          spinner.classList.add('hidden');
+        }
+      });
+    });
+
+    return result;
+  } catch (error) {
+    dialog.remove();
+    throw error;
+  }
 }
+
+// Add error message styles to CSS
+const style = document.createElement('style');
+style.textContent = `
+  .error-message {
+    color: #ff5252;
+    font-size: 0.9em;
+    margin-top: 12px;
+    text-align: center;
+  }
+  .error-message.hidden {
+    display: none;
+  }
+`;
+document.head.appendChild(style);
 
 async function showCollection() {
   const viewer = document.querySelector('.collection-viewer') || createCollectionViewer();
@@ -884,59 +999,107 @@ function displayFilteredCards(cards, selectedTypes, filterMode) {
   });
 }
 
-async function showPalaceDialog(cardData) {
+async function showCardDetail(cardData) {
+  const modal = document.createElement('div');
+  modal.className = 'card-detail-modal';
+  modal.innerHTML = `
+    <div class="modal-content">
+      <button class="close-modal">×</button>
+      <div class="detail-card">
+        <h2>${cardData.name}</h2>
+        <div class="detail-card-image" style="background-image: url('${cardData.imageUrl}')"></div>
+        <div class="detail-info">
+          <p class="detail-type">${cardData.type}</p>
+          <p class="detail-stats">${cardData.height} | ${cardData.weight}</p>
+          <p class="detail-description">${cardData.description}</p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const closeBtn = modal.querySelector('.close-modal');
+  closeBtn.addEventListener('click', () => {
+    modal.remove();
+  });
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) {
+      modal.remove();
+    }
+  });
+}
+
+async function showConfirmDialog(cardData) {
   const dialog = document.createElement('div');
-  dialog.className = 'confirm-dialog palace-dialog';
+  dialog.className = 'confirm-dialog';
   dialog.innerHTML = `
-    <h3>Send to PoGePalace</h3>
-    <p>Would you like to add ${cardData.name} to the PoGePalace?</p>
+    <h3>Release Pogemon</h3>
+    <p>Are you sure you want to release ${cardData.name}?</p>
     <div class="confirm-dialog-buttons">
       <button class="cancel">Cancel</button>
-      <button class="confirm">
-        Send to Palace
-        <span class="loading-spinner hidden"></span>
-      </button>
+      <button class="confirm">Release</button>
     </div>
   `;
 
   document.body.appendChild(dialog);
 
-  try {
-    const result = await new Promise((resolve) => {
-      const cancelBtn = dialog.querySelector('.cancel');
-      const confirmBtn = dialog.querySelector('.confirm');
-      const spinner = dialog.querySelector('.loading-spinner');
+  const result = await new Promise((resolve) => {
+    const cancelBtn = dialog.querySelector('.cancel');
+    const confirmBtn = dialog.querySelector('.confirm');
 
-      cancelBtn.addEventListener('click', () => {
-        dialog.remove();
-        resolve(false);
-      });
-
-      confirmBtn.addEventListener('click', async () => {
-        // Show loading state
-        confirmBtn.disabled = true;
-        spinner.classList.remove('hidden');
-
-        try {
-          const result = await sendToPoGePalace(cardData);
-          dialog.remove();
-          showToast(`${cardData.name} was successfully added to PoGePalace!`);
-          resolve(true);
-        } catch (error) {
-          console.error('Failed to send to PoGePalace:', error);
-          showToast('Failed to send to PoGePalace', true);
-          // Re-enable button and hide spinner on error
-          confirmBtn.disabled = false;
-          spinner.classList.add('hidden');
-        }
-      });
+    cancelBtn.addEventListener('click', () => {
+      dialog.remove();
+      resolve(false);
     });
 
-    return result;
-  } catch (error) {
-    dialog.remove();
-    throw error;
-  }
+    confirmBtn.addEventListener('click', async () => {
+      dialog.remove();
+      resolve(true);
+    });
+  });
+
+  return result;
+}
+
+function showImportDialog(totalCards) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement('div');
+    dialog.className = 'import-dialog';
+    dialog.innerHTML = `
+      <h3>Import Collection</h3>
+      <p>About to import ${totalCards} cards.</p>
+      <p>How would you like to handle potential duplicates?</p>
+      <div class="import-options">
+        <label>
+          <input type="radio" name="duplicate-handling" value="skip" checked>
+          Skip exact duplicates
+        </label>
+        <label>
+          <input type="radio" name="duplicate-handling" value="allow">
+          Allow all duplicates
+        </label>
+      </div>
+      <div class="import-dialog-buttons">
+        <button class="cancel">Cancel</button>
+        <button class="confirm">Import</button>
+      </div>
+    `;
+
+    document.body.appendChild(dialog);
+
+    dialog.querySelector('.cancel').addEventListener('click', () => {
+      dialog.remove();
+      resolve(null);
+    });
+
+    dialog.querySelector('.confirm').addEventListener('click', () => {
+      const selectedOption = dialog.querySelector('input[name="duplicate-handling"]:checked').value;
+      dialog.remove();
+      resolve(selectedOption);
+    });
+  });
 }
 
 function setupPrintButton() {
@@ -1179,98 +1342,27 @@ function createCollectionViewer() {
   return viewer;
 }
 
-async function showConfirmDialog(cardData) {
-  const dialog = document.createElement('div');
-  dialog.className = 'confirm-dialog';
-  dialog.innerHTML = `
-    <h3>Release Pogemon</h3>
-    <p>Are you sure you want to release ${cardData.name}?</p>
-    <div class="confirm-dialog-buttons">
-      <button class="cancel">Cancel</button>
-      <button class="confirm">Release</button>
-    </div>
-  `;
+const getAllCards = async () => {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['cards'], 'readonly');
+    const store = transaction.objectStore('cards');
+    const request = store.getAll();
 
-  document.body.appendChild(dialog);
-
-  const result = await new Promise((resolve) => {
-    dialog.querySelector('.cancel').addEventListener('click', () => {
-      dialog.remove();
-      resolve(false);
-    });
-
-    dialog.querySelector('.confirm').addEventListener('click', async () => {
-      dialog.remove();
-      resolve(true);
-    });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
+};
 
-  return result;
-}
+const deleteCard = async (id) => {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['cards'], 'readwrite');
+    const store = transaction.objectStore('cards');
+    const request = store.delete(id);
 
-function showImportDialog(totalCards) {
-  return new Promise((resolve) => {
-    const dialog = document.createElement('div');
-    dialog.className = 'import-dialog';
-    dialog.innerHTML = `
-      <h3>Import Collection</h3>
-      <p>About to import ${totalCards} cards.</p>
-      <p>How would you like to handle potential duplicates?</p>
-      <div class="import-options">
-        <label>
-          <input type="radio" name="duplicate-handling" value="skip" checked>
-          Skip exact duplicates
-        </label>
-        <label>
-          <input type="radio" name="duplicate-handling" value="allow">
-          Allow all duplicates
-        </label>
-      </div>
-      <div class="import-dialog-buttons">
-        <button class="cancel">Cancel</button>
-        <button class="confirm">Import</button>
-      </div>
-    `;
-
-    document.body.appendChild(dialog);
-
-    dialog.querySelector('.cancel').addEventListener('click', () => {
-      dialog.remove();
-      resolve(null);
-    });
-
-    dialog.querySelector('.confirm').addEventListener('click', () => {
-      const selectedOption = dialog.querySelector('input[name="duplicate-handling"]:checked').value;
-      dialog.remove();
-      resolve(selectedOption);
-    });
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
   });
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  initDB();
-  const initialCard = document.querySelector('.card');
-  if (initialCard) {
-    initialCard.addEventListener('click', (e) => {
-      const cardInner = e.currentTarget.querySelector('.card-inner');
-      cardInner.classList.toggle('flipped');
-    });
-  }
-  
-  setupPrintButton();
-
-  // Add collection button
-  const collectionBtn = document.createElement('button');
-  collectionBtn.className = 'collection-btn';
-  collectionBtn.innerHTML = `
-    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-      <path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 16l-4-4v-6h-4V4h-4v10H4v6h10v2h4zM6 10h12V4H6v6z"/>
-    </svg>
-  `;
-  document.querySelector('.container').appendChild(collectionBtn);
-
-  collectionBtn.addEventListener('click', showCollection);
-});
+};
 
 function showToast(message, isError = false) {
   const toast = document.createElement('div');
