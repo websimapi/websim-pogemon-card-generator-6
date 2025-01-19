@@ -1498,6 +1498,42 @@ body {
   }
 }
 
+.palace-dialog.confirm-dialog {
+  background: white;
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  min-width: 320px;
+}
+
+.palace-dialog.confirm-dialog h3 {
+  font-size: 1.2em;
+  margin-bottom: 16px;
+}
+
+.palace-dialog.confirm-dialog p {
+  font-size: 0.95em;
+  line-height: 1.4;
+  margin-bottom: 24px;
+}
+
+.palace-dialog.confirm-dialog button {
+  padding: 10px 24px;
+  font-size: 0.95em;
+}
+
+.palace-dialog.confirm-dialog button.confirm {
+  background: #4A6CF7;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.palace-dialog.confirm-dialog button.cancel {
+  background: #f1f3f5;
+  color: #495057;
+}
+
 .toast {
   position: fixed;
   bottom: 20px;
@@ -1532,10 +1568,8 @@ body {
   height: 16px;
   border: 2px solid rgba(255,255,255,0.3);
   border-radius: 50%;
-  border-top-color: #fff;
-  animation: spin 1s ease-in-out infinite;
-  margin-left: 8px;
-  vertical-align: middle;
+  border-top-color: white;
+  animation: spin 1s linear infinite;
 }
 
 .loading-spinner.hidden {
@@ -1543,7 +1577,9 @@ body {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .import-dialog {
