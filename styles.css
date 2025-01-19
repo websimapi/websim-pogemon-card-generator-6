@@ -1680,3 +1680,62 @@ body {
     height: 18px;
   }
 }
+
+.close-collection {
+  width: 36px;
+  height: 36px;
+  background: none;
+  border: none;
+  font-size: 28px; 
+  line-height: 1;
+  color: #666;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  padding: 0;
+  margin-left: 8px;
+}
+
+.close-collection:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #ff5252;
+  transform: scale(1.1);
+}
+
+.close-modal {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 36px;
+  height: 36px;
+  background: none;
+  border: none;
+  font-size: 28px; 
+  line-height: 1;
+  cursor: pointer;
+  color: #666;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  padding: 0;
+  transition: all 0.2s ease;
+}
+
+.close-modal:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #ff5252;
+  transform: scale(1.1);
+}
+
+@media (max-width: 480px) {
+  .close-collection,
+  .close-modal {
+    width: 32px;
+    height: 32px;
+    font-size: 24px; 
+  }
+}
