@@ -56,6 +56,44 @@
       </svg>
     </button>
   </div>
+  <!-- Add collection viewer container -->
+  <div id="collectionViewer" class="collection-viewer hidden">
+    <div class="collection-header">
+      <div class="collection-header-title">
+        <h2>Your PoGeFlex Collection</h2>
+        <button class="import-btn" title="Import Collection">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" transform="rotate(180, 12, 12)"/>
+          </svg>
+        </button>
+        <button class="export-btn" title="Export Collection">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>
+          </svg>
+        </button>
+        <button class="palace-toggle-btn" title="Switch to PoGePalace">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3zm3 13v3h-2v-3h2z"/>
+          </svg>
+        </button>
+        <input type="file" class="hidden-file-input" accept=".json">
+      </div>
+      <div class="collection-header-buttons">
+        <button class="delete-mode-toggle" title="Toggle Delete Mode">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19 4h-3.5l-1-1h-5l-1 1H5v2h14M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12z"/>
+          </svg>
+        </button>
+        <button class="close-collection">×</button>
+      </div>
+    </div>
+    <div class="collection-tabs">
+      <button class="type-tab active" data-type="all">
+        <span>ALL</span>
+      </button>
+    </div>
+    <div class="collection-grid"></div>
+  </div>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
 </html>
